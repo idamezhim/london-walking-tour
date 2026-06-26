@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>London Walking Tour</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8f7f4; color: #1a1a18; min-height: 100vh; }
+
+  .header { background: #1a1a18; color: #f8f7f4; padding: 20px 20px 16px; position: sticky; top: 0; z-index: 10; }
+  .header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-sub { font-size: 12px; color: #888; margin-top: 2px; }
+  .progress-wrap { margin-top: 12px; }
+  .progress-track { height: 3px; background: #333; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #d4a843; border-radius: 3px; transition: width 0.4s ease; width: 0%; }
+  .progress-label { font-size: 11px; color: #888; margin-top: 5px; }
+
+  .weather-bar { background: #2a2010; border-left: 3px solid #d4a843; margin: 0; padding: 10px 16px; font-size: 12px; color: #c8a84a; line-height: 1.5; }
+  .weather-bar strong { color: #e8c860; }
+
+  .stops { padding: 0 0 80px; }
+
+  .stop { border-bottom: 1px solid #eae9e5; background: #fff; }
+  .stop-header { display: flex; align-items: flex-start; gap: 0; padding: 14px 16px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .stop-header:active { background: #f5f5f2; }
+  .num-col { display: flex; flex-direction: column; align-items: center; width: 32px; flex-shrink: 0; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: #eae9e5; border: 1.5px solid #ccc; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #666; flex-shrink: 0; transition: all 0.2s; }
+  .stop.active .num { background: #1a1a18; border-color: #1a1a18; color: #fff; }
+  .stop.done .num { background: #2d6b48; border-color: #2d6b48; color: #fff; }
+  .line { width: 1px; background: #ddd; flex: 1; min-height: 8px; margin-top: 4px; }
+  .stop:last-child .line { display: none; }
+  .stop-info { flex: 1; padding-left: 12px; }
+  .stop-name { font-size: 14px; font-weight: 600; color: #1a1a18; line-height: 1.3; }
+  .stop.done .stop-name { color: #aaa; text-decoration: line-through; }
+  .stop-meta { display: flex; align-items: center; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+  .stop-tag { font-size: 10px; color: #888; background: #f0efeb; border-radius: 4px; padding: 1px 6px; }
+  .stop-dist { font-size: 10px; color: #aaa; }
+  .chevron { font-size: 16px; color: #bbb; margin-left: auto; flex-shrink: 0; transition: transform 0.2s; padding-left: 8px; margin-top: 2px; }
+  .stop.active .chevron { transform: rotate(180deg); }
+
+  .stop-body { display: none; padding: 0 16px 16px 16px; }
+  .stop.active .stop-body { display: block; }
+
+  .stop-img-wrap { width: 100%; height: 180px; border-radius: 10px; overflow: hidden; background: #eae9e5; margin-bottom: 12px; position: relative; }
+  .stop-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .img-credit { position: absolute; bottom: 0; right: 0; background: rgba(0,0,0,0.45); color: #fff; font-size: 9px; padding: 2px 6px; border-top-left-radius: 6px; }
+
+  .stop-desc { font-size: 13px; color: #444; line-height: 1.65; }
+  .stop-tip { display: block; margin-top: 10px; font-size: 12px; color: #8a6820; background: #fdf3dc; border-left: 3px solid #d4a843; padding: 7px 10px; border-radius: 0 6px 6px 0; line-height: 1.5; }
+  .tip-label { font-weight: 600; }
+
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .btn { font-size: 12px; font-weight: 500; padding: 8px 14px; border-radius: 8px; border: 1.5px solid #ddd; background: #fff; color: #1a1a18; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: all 0.15s; }
+  .btn:active { transform: scale(0.97); }
+  .btn-next { background: #1a1a18; color: #f8f7f4; border-color: #1a1a18; }
+  .btn-done-active { background: #e8f5ee; border-color: #4caf7d; color: #2d6b48; }
+
+  .finish-bar { display: none; background: #e8f5ee; border-top: 1px solid #a8d9bb; padding: 16px; text-align: center; font-size: 14px; color: #2d6b48; font-weight: 500; }
+  .finish-bar.show { display: block; }
+
+  .time-bar { background: #fff; border-bottom: 1px solid #eae9e5; padding: 10px 16px; display: flex; gap: 16px; overflow-x: auto; }
+  .time-item { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+  .time-dot { width: 8px; height: 8px; border-radius: 50%; background: #ddd; margin-bottom: 3px; }
+  .time-dot.passed { background: #2d6b48; }
+  .time-dot.current { background: #d4a843; }
+  .time-val { font-size: 10px; color: #888; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>London Walking Tour</h1>
+  <div class="header-sub">Trafalgar Square → St Katharine's Docks · ~5 miles · ~2 hrs</div>
+  <div class="progress-wrap">
+    <div class="progress-track"><div class="progress-fill" id="pbar"></div></div>
+    <div class="progress-label" id="plabel">0 of 16 stops visited</div>
+  </div>
+</div>
+
+<div class="weather-bar">
+  ☀️ <strong>Today: 26°C, sunny, no rain</strong> — Start at 5pm for golden-hour light and cooler temps. Bring water!
+</div>
+
+<div class="time-bar" id="timebar"></div>
+
+<div class="stops" id="stops-list"></div>
+<div class="finish-bar" id="finish-bar">🍺 Tour complete — pint well and truly earned.</div>
+
+<script>
+const stops = [
+  {
+    name: "Trafalgar Square",
+    tag: "Start here", dist: null, time: "5:00pm",
+    img: "images/01-trafalgar.jpg",
+    credit: "Wikimedia Commons",
+    desc: "Your launchpad. Nelson's Column, roaring lions, pigeons everywhere. Get your bearings here — you're at the very heart of London.",
+    tip: "Face north toward the National Gallery to orient yourself before you set off."
+  },
+  {
+    name: "The Mall",
+    tag: "Scenic walk", dist: "0.3 mi", time: "5:08pm",
+    img: "images/02-the-mall.jpg",
+    credit: "Wikimedia Commons",
+    desc: "The grand tree-lined ceremonial road to Buckingham Palace, draped in Union Jacks. Every coronation procession has come down here.",
+    tip: "Best photo looking straight down the road toward the Palace gates."
+  },
+  {
+    name: "Buckingham Palace",
+    tag: "Royal landmark", dist: "0.4 mi", time: "5:15pm",
+    img: "images/03-buckingham.jpg",
+    credit: "Wikimedia Commons",
+    desc: "Home of the Royal Family, millions of visitors a year. It gazes out over Green Park. A mandatory tick on any London trip.",
+    tip: "If the Royal Standard flag is flying, King Charles is in."
+  },
+  {
+    name: "Birdcage Walk",
+    tag: "Historic path", dist: "0.3 mi", time: "5:22pm",
+    img: "images/04-birdcage.jpg",
+    credit: "Wikimedia Commons",
+    desc: "Samuel Pepys wrote about this walk in the 1600s. St James's Park runs right alongside — one of the prettiest parks in London, and free to wander.",
+    tip: "The pelicans in St James's Park have lived there since 1664 — keep an eye out near the lake."
+  },
+  {
+    name: "Westminster Abbey",
+    tag: "Gothic landmark", dist: "0.2 mi", time: "5:28pm",
+    img: "images/05-westminster-abbey.jpg",
+    credit: "Wikimedia Commons",
+    desc: "39 coronations since 1066. Even from outside, the Gothic architecture is breathtaking. Stop, look up, and take it in.",
+    tip: "Worth knowing: afternoon tea in the Abbey's cloisters is bookable for a return visit."
+  },
+  {
+    name: "Big Ben & Houses of Parliament",
+    tag: "Iconic", dist: "0.1 mi", time: "5:33pm",
+    img: "images/06-bigben.jpg",
+    credit: "Wikimedia Commons",
+    desc: "The Elizabeth Tower — everyone calls it Big Ben — bongs over the Houses of Parliament. Two legends in one glance.",
+    tip: "Best wide shot is from across Bridge Street, not right underneath where you lose the tower."
+  },
+  {
+    name: "Westminster Bridge",
+    tag: "River crossing", dist: "0.1 mi", time: "5:36pm",
+    img: "images/07-westminster-bridge.jpg",
+    credit: "Wikimedia Commons",
+    desc: "London's second bridge over the Thames, dating to 1750. Cross it — you're about to hit the South Bank. The view back toward Parliament is the classic postcard shot.",
+    tip: "Stop in the middle and look west — Parliament and Big Ben together is the money shot."
+  },
+  {
+    name: "South Bank & London Eye",
+    tag: "Riverside", dist: "0.4 mi", time: "5:42pm",
+    img: "images/08-london-eye.jpg",
+    credit: "Wikimedia Commons",
+    desc: "You're on the South Bank now. The London Eye was voted London's most loved landmark. No time to ride today — the pods take 30 minutes — but it's stunning to walk past.",
+    tip: "The golden hour light on the Eye from this angle around 7pm is gorgeous."
+  },
+  {
+    name: "Southbank Centre & book stalls",
+    tag: "Culture + hidden gem", dist: "0.3 mi", time: "5:52pm",
+    img: "images/09-southbank.jpg",
+    credit: "Wikimedia Commons",
+    desc: "The secondhand book stalls tucked under Waterloo Bridge arches are one of London's best-kept secrets. The Southbank Centre sits right before them — always something on.",
+    tip: "Bring some cash for the book stalls. Great for a cheap souvenir or browse together."
+  },
+  {
+    name: "OXO Tower & foreshore",
+    tag: "Riverside", dist: "0.2 mi", time: "5:58pm",
+    img: "images/10-oxo.jpg",
+    credit: "Wikimedia Commons",
+    desc: "That scrap of Thames sand is London's beach — nobody argues with it. The OXO Tower's red lettering is one of the South Bank's most recognisable sights.",
+    tip: "At low tide the foreshore is worth a look — you can walk right down to the river's edge."
+  },
+  {
+    name: "Tate Modern",
+    tag: "Art gallery", dist: "0.1 mi", time: "6:02pm",
+    img: "images/11-tate.jpg",
+    credit: "Wikimedia Commons",
+    desc: "London's most visited art gallery, inside a converted power station. You don't have time to go in today — just appreciate the building.",
+    tip: "Permanent collection is free — worth coming back. The turbine hall alone is worth a visit."
+  },
+  {
+    name: "Shakespeare's Globe",
+    tag: "Theatre", dist: "0.1 mi", time: "6:05pm",
+    img: "images/12-globe.jpg",
+    credit: "Wikimedia Commons",
+    desc: "A faithful reconstruction of the original 1599 Globe. The only slight backtrack on the whole route — and worth every step.",
+    tip: "Groundling (standing) tickets are around £5. One of London's best evenings out."
+  },
+  {
+    name: "Millennium Bridge",
+    tag: "Bridge", dist: "0.1 mi", time: "6:08pm",
+    img: "images/13-millennium.jpg",
+    credit: "Wikimedia Commons",
+    desc: "The wobbly bridge — it swayed alarmingly when it opened in 2000. Cross it toward St Paul's for one of London's best views.",
+    tip: "Stop in the middle for the iconic dome-framed St Paul's photo."
+  },
+  {
+    name: "St Paul's Cathedral",
+    tag: "Wren masterpiece", dist: "0.1 mi", time: "6:12pm",
+    img: "images/14-stpauls.jpg",
+    credit: "Wikimedia Commons",
+    desc: "Christopher Wren's masterpiece and one of London's great skyline icons. No photos inside — so enjoy the exterior properly.",
+    tip: "The garden on the north side frames the dome beautifully through the trees."
+  },
+  {
+    name: "The Monument",
+    tag: "City of London", dist: "0.6 mi", time: "6:22pm",
+    img: "images/15-monument.jpg",
+    credit: "Wikimedia Commons",
+    desc: "The Monument to the Great Fire of London, 1666. Surprisingly easy to miss despite towering overhead on Cannon Street — keep your eyes up.",
+    tip: "Its height (61m) exactly equals its distance from where the fire broke out. Deliberate Wren design."
+  },
+  {
+    name: "Tower of London → Tower Bridge → St Katharine's Docks",
+    tag: "Finish line", dist: "0.5 mi", time: "6:35pm",
+    img: "images/16-tower.jpg",
+    credit: "Wikimedia Commons",
+    desc: "The grand finale. The Tower of London, then Tower Bridge right next door, then the gorgeous marina at St Katharine's Docks. The flower-covered Dickens Inn is your finish line.",
+    tip: "The Dickens Inn at St Katharine's Docks is the flower-laden pub at the end. You've earned it."
+  }
+];
+
+let activeStop = 0;
+let done = new Set();
+
+function buildTimebar() {
+  const bar = document.getElementById('timebar');
+  bar.innerHTML = stops.map((s, i) => `
+    <div class="time-item">
+      <div class="time-dot ${done.has(i) ? 'passed' : i === activeStop ? 'current' : ''}"></div>
+      <div class="time-val">${s.time}</div>
+    </div>`).join('');
+}
+
+function render() {
+  const list = document.getElementById('stops-list');
+  list.innerHTML = stops.map((s, i) => {
+    const isActive = i === activeStop;
+    const isDone = done.has(i);
+    const bodyHtml = isActive ? `
+      <div class="stop-body">
+        <div class="stop-img-wrap">
+          <img src="${s.img}" alt="${s.name}" loading="lazy">
+          <span class="img-credit">${s.credit}</span>
+        </div>
+        <div class="stop-desc">${s.desc}</div>
+        <span class="stop-tip"><span class="tip-label">Tip: </span>${s.tip}</span>
+        <div class="actions">
+          <button class="btn ${isDone ? 'btn-done-active' : ''}" onclick="markDone(${i})">${isDone ? '✓ Visited' : 'Mark visited'}</button>
+          ${i < stops.length - 1 ? `<button class="btn btn-next" onclick="next()">Next stop →</button>` : ''}
+        </div>
+      </div>` : '';
+
+    return `<div class="stop${isActive ? ' active' : ''}${isDone ? ' done' : ''}" id="stop-${i}">
+      <div class="stop-header" onclick="toggle(${i})">
+        <div class="num-col">
+          <div class="num">${isDone ? '✓' : (i + 1)}</div>
+          <div class="line"></div>
+        </div>
+        <div class="stop-info">
+          <div class="stop-name">${s.name}</div>
+          <div class="stop-meta">
+            <span class="stop-tag">${s.tag}</span>
+            ${s.dist ? `<span class="stop-dist">${s.dist} · ${s.time}</span>` : `<span class="stop-dist">${s.time}</span>`}
+          </div>
+        </div>
+        <div class="chevron">▾</div>
+      </div>
+      ${bodyHtml}
+    </div>`;
+  }).join('');
+
+  const pct = Math.round((done.size / stops.length) * 100);
+  document.getElementById('pbar').style.width = pct + '%';
+  document.getElementById('plabel').textContent = `${done.size} of ${stops.length} stops visited`;
+  document.getElementById('finish-bar').classList.toggle('show', done.size === stops.length);
+  buildTimebar();
+}
+
+function toggle(i) {
+  activeStop = activeStop === i ? -1 : i;
+  render();
+  if (activeStop >= 0) {
+    setTimeout(() => {
+      const el = document.getElementById('stop-' + i);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  }
+}
+
+function markDone(i) {
+  done.has(i) ? done.delete(i) : done.add(i);
+  render();
+}
+
+function next() {
+  done.add(activeStop);
+  if (activeStop < stops.length - 1) {
+    activeStop++;
+    render();
+    setTimeout(() => {
+      const el = document.getElementById('stop-' + activeStop);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  } else {
+    render();
+  }
+}
+
+render();
+</script>
+</body>
+</html>
